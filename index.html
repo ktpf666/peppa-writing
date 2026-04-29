@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<!-- saved from url=(0039)file:///Users/pftong/Downloads/THY.html -->
+<html lang="zh-Hant"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+    
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>荇怡的 Peppa 寫字派對</title>
+    <script src="./荇怡的 Peppa 寫字派對_files/hanzi-writer.min.js"></script>
+    <style>
+        :root { --p-pink: #FFB6C1; --d-pink: #FF69B4; }
+        body { background-color: #FFF0F5; font-family: sans-serif; display: flex; flex-direction: column; align-items: center; margin: 0; overflow: hidden; touch-action: none; }
+        #ui-header { padding: 15px; text-align: center; }
+        #game-stage { position: relative; background: white; border: 10px solid var(--p-pink); border-radius: 30px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); }
+        #character-target { width: 320px; height: 320px; }
+        #grid-helper { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; opacity: 0.2; }
+        #peppa-img { display: none; position: absolute; bottom: 10px; right: 10px; width: 100px; animation: bounce 0.4s infinite alternate; }
+        @keyframes bounce { from { transform: translateY(0); } to { transform: translateY(-15px); } }
+        .balloon { position: absolute; bottom: -100px; width: 40px; height: 60px; border-radius: 50%; animation: floatUp 3s linear forwards; }
+        @keyframes floatUp { to { transform: translateY(-110vh); opacity: 0; } }
+        .start-btn { background: #FF69B4; color: white; border: none; padding: 20px 40px; font-size: 22px; border-radius: 50px; cursor: pointer; margin-top: 20px; box-shadow: 0 6px #c1417a; }
+        #debug-info { color: #cc0000; font-size: 12px; margin-top: 10px; }
+    </style>
+</head>
+<body>
+
+<div id="ui-header">
+    <h1 style="color: #E6005C;">🐷 荇怡寫字遊戲</h1>
+    <button id="main-btn" class="start-btn" onclick="startApp()">▶️ 點擊開始音樂與遊戲</button>
+    <div id="debug-info"></div>
+</div>
+
+<div id="game-stage">
+    <svg id="grid-helper" viewBox="0 0 100 100"><line x1="0" y1="0" x2="100" y2="100" stroke="gray" stroke-width="0.5"></line><line x1="100" y1="0" x2="0" y2="100" stroke="gray" stroke-width="0.5"></line><line x1="50" y1="0" x2="50" y2="100" stroke="gray" stroke-width="0.5"></line><line x1="0" y1="50" x2="100" y2="50" stroke="gray" stroke-width="0.5"></line></svg>
+    <div id="character-target"></div>
+    <img id="peppa-img" src="./荇怡的 Peppa 寫字派對_files/200px-Peppa_Pig_character.svg.png">
+</div>
+
+<script>
+    const nameChars = ['湯', '荇', '怡'];
+    let currentIdx = 0;
+    let writer;
+    let audioCtx;
+    let bgmAudio, snortAudio, splashAudio;
+
+    // 音源地址 (使用了更穩定的 Mixkit 與 Soundboard 直接流)
+    const BGM_URL = 'https://www.soundboard.com/handler/DownLoadTrack.ashx?cliptoken=5347e335-9617-4950-865f-40e945c7566d';
+    const SNORT_URL = 'https://assets.mixkit.co/active_storage/sfx/2811/2811-preview.mp3';
+    const SPLASH_URL = 'https://assets.mixkit.co/active_storage/sfx/1233/1233-preview.mp3';
+
+    function startApp() {
+        // 1. 初始化 Web Audio API (iOS 強制要求)
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        
+        // 2. 載入並播放背景音樂
+        bgmAudio = new Audio(BGM_URL);
+        bgmAudio.loop = true;
+        bgmAudio.volume = 0.4;
+        bgmAudio.play().catch(e => {
+            document.getElementById('debug-info').innerText = "音樂加載失敗，請確保有網路連結。";
+        });
+
+        // 3. 預加載音效
+        snortAudio = new Audio(SNORT_URL);
+        splashAudio = new Audio(SPLASH_URL);
+        
+        // 預熱音效 (iOS 必須先 play 再 pause)
+        snortAudio.play().then(() => snortAudio.pause());
+        splashAudio.play().then(() => splashAudio.pause());
+
+        document.getElementById('main-btn').style.display = 'none';
+        initCharacter();
+    }
+
+    function initCharacter() {
+        document.getElementById('character-target').innerHTML = '';
+        document.getElementById('peppa-img').style.display = 'none';
+
+        writer = HanziWriter.create('character-target', nameChars[currentIdx], {
+            width: 320, height: 320,
+            showCharacter: false, showOutline: true,
+            drawingColor: '#FF1493', outlineColor: '#E0E0E0',
+            padding: 15, tradition: true, strokeAnimationSpeed: 1
+        });
+
+        writer.quiz({
+            onCorrectStroke: () => {
+                splashAudio.currentTime = 0;
+                splashAudio.play();
+            },
+            onComplete: () => {
+                showCelebration();
+            }
+        });
+    }
+
+    function showCelebration() {
+        snortAudio.play();
+        document.getElementById('peppa-img').style.display = 'block';
+        for(let i=0; i<12; i++) setTimeout(spawnBalloon, i * 150);
+        
+        setTimeout(() => {
+            currentIdx = (currentIdx + 1) % nameChars.length;
+            initCharacter();
+        }, 4000);
+    }
+
+    function spawnBalloon() {
+        const b = document.createElement('div');
+        b.className = 'balloon';
+        b.style.left = Math.random() * 80 + 10 + 'vw';
+        b.style.backgroundColor = `hsl(${Math.random() * 360}, 70%, 80%)`;
+        document.body.appendChild(b);
+        setTimeout(() => b.remove(), 3000);
+    }
+</script>
+
+</body></html>
